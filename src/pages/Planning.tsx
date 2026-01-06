@@ -1,4 +1,15 @@
-// 规划页：生成/保存明日目标与微步骤
+/**
+ * 规划页（智能规划）
+ *
+ * 核心职责：
+ * - 以“明天”为目标日期，让用户输入一个大目标（big goal）
+ * - 调用后端 AI 生成：可执行微步骤（micro steps）+ 环境建议（environment advice）
+ * - 将规划保存到本地数据库，并支持“标记完成”
+ *
+ * 关键数据流：
+ * - 生成：`generatePlan(goal)` → `invoke("generate_plan")`（Rust 调 AI）
+ * - 保存：`savePlan(plan)` → `invoke("save_plan_data")`（Rust 写入 plans 表）
+ */
 
 import { useEffect, useState, useCallback } from "react";
 import { format, addDays } from "date-fns";
@@ -15,13 +26,17 @@ import {
 import { usePlanningStore, useAIStore } from "@/stores";
 
 export function PlanningPage() {
+  // 目标日期：MVP 设计为“明天”，减少用户选择成本
   const tomorrow = addDays(new Date(), 1);
   const [targetDate] = useState(tomorrow);
+
+  // 页面编辑态：用户输入 + AI 生成结果（保存前都在内存里）
   const [goal, setGoal] = useState("");
   const [microSteps, setMicroSteps] = useState<string[]>([]);
   const [environmentAdvice, setEnvironmentAdvice] = useState<string[]>([]);
   const [hasGenerated, setHasGenerated] = useState(false);
 
+  // 规划 store：负责调用后端命令、缓存 currentPlan、管理加载/生成状态
   const {
     currentPlan,
     isLoading,
@@ -31,14 +46,15 @@ export function PlanningPage() {
     savePlan,
     markCompleted,
   } = usePlanningStore();
+  // AI 是否配置：未配置时禁止“生成”（但仍可手动编辑并保存）
   const { isConfigured } = useAIStore();
 
-  // 加载现有规划
+  // 首次进入页面：加载目标日期的现有规划（如果之前保存过）
   useEffect(() => {
     fetchPlan(targetDate);
   }, [targetDate, fetchPlan]);
 
-  // 当加载到现有规划时，填充数据
+  // 如果后端存在规划：回填到 UI（允许继续编辑并再次保存）
   useEffect(() => {
     if (currentPlan) {
       setGoal(currentPlan.bigGoal);
@@ -48,6 +64,7 @@ export function PlanningPage() {
     }
   }, [currentPlan]);
 
+  // 生成：把用户输入的目标交给 AI，拿到结果后写入本地 state（仍需用户点“保存”落库）
   const handleGenerate = useCallback(
     async (inputGoal: string) => {
       try {
@@ -64,6 +81,7 @@ export function PlanningPage() {
     [generatePlan]
   );
 
+  // 保存：将当前 UI state 组合成 PlanData，交由后端写入本地数据库（新增/更新）
   const handleSave = useCallback(async () => {
     try {
       await savePlan({
@@ -81,6 +99,7 @@ export function PlanningPage() {
     }
   }, [savePlan, currentPlan, targetDate, goal, microSteps, environmentAdvice]);
 
+  // 标记完成：让后端把该 plan 的 completed 置为 true（并记录完成时间）
   const handleMarkCompleted = useCallback(async () => {
     if (!currentPlan?.id) return;
     try {
@@ -91,6 +110,7 @@ export function PlanningPage() {
     }
   }, [markCompleted, currentPlan]);
 
+  // UI 展示用：目标日期文本（明天）
   const dateStr = format(targetDate, "yyyy年M月d日 EEEE", { locale: zhCN });
 
   return (
@@ -106,6 +126,7 @@ export function PlanningPage() {
           </div>
 
           {isLoading ? (
+            // 加载态：等待后端返回现有规划
             <div className="flex items-center justify-center py-12">
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
             </div>
@@ -142,6 +163,7 @@ export function PlanningPage() {
 
                   {/* 操作按钮 */}
                   <div className="flex gap-3">
+                    {/* 保存：无论是否由 AI 生成，都可以保存到本地 */}
                     <button
                       className="btn-primary flex-1 flex items-center justify-center gap-2"
                       onClick={handleSave}
@@ -149,6 +171,7 @@ export function PlanningPage() {
                       <Save className="w-4 h-4" />
                       保存规划
                     </button>
+                    {/* 标记完成：仅对“已保存且未完成”的规划显示 */}
                     {currentPlan?.id && !currentPlan.completed && (
                       <button
                         className="btn-secondary flex items-center gap-2"
@@ -160,6 +183,7 @@ export function PlanningPage() {
                     )}
                   </div>
 
+                  {/* 完成态提示：只读展示 */}
                   {currentPlan?.completed && (
                     <div className="text-center py-4">
                       <span className="inline-flex items-center gap-2 text-green-600 text-sm">
@@ -170,6 +194,7 @@ export function PlanningPage() {
                   )}
                 </div>
               ) : (
+                // 空状态：还未生成/回填规划时的引导
                 <div className="text-center py-12">
                   <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
                     <Target className="w-8 h-8 text-gray-300" />

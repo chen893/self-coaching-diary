@@ -1,4 +1,14 @@
-// 侧边导航：模块入口与版本展示
+/**
+ * 侧边栏（Sidebar）
+ *
+ * 作用：
+ * - 提供模块级导航入口（记录 / 复盘 / 规划 / 设置）
+ * - 使用 `NavLink` 根据当前路由自动高亮
+ *
+ * UI 约定：
+ * - 固定窄栏（w-16），通过 tooltip 显示文字
+ * - 图标来自 lucide-react
+ */
 
 import { NavLink } from "react-router-dom";
 import {
@@ -10,6 +20,7 @@ import {
 } from "lucide-react";
 
 const navItems = [
+  // 这里的 `to` 必须和 `src/App.tsx` 的路由 path 对齐
   { to: "/", icon: PenLine, label: "记录" },
   { to: "/review", icon: BarChart3, label: "复盘" },
   { to: "/planning", icon: Target, label: "规划" },
@@ -26,7 +37,7 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* Navigation */}
+      {/* Navigation：使用 NavLink 自动处理 active 状态 */}
       <nav className="flex-1 flex flex-col gap-2">
         {navItems.map(({ to, icon: Icon, label }) => (
           <NavLink
@@ -51,7 +62,7 @@ export function Sidebar() {
         ))}
       </nav>
 
-      {/* Version */}
+      {/* Version：MVP 直接硬编码展示（如需同步可改为读 package.json 或 tauri config） */}
       <div className="text-[10px] text-gray-300 mt-4">v0.1.0</div>
     </aside>
   );

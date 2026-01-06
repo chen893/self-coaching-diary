@@ -1,4 +1,15 @@
-// 记录编辑弹窗：修改类别/情绪/专注度
+/**
+ * 记录编辑弹窗（EntryEditor）
+ *
+ * 用途：对一条已保存的记录进行“结构化字段修正”，包括：
+ * - 内容（content）
+ * - 类别（category）
+ * - 情绪（mood）
+ * - 专注度（focusLevel）
+ *
+ * 数据流：
+ * - 用户在弹窗内修改 → `useEntryStore.updateEntry` → `invoke("update_entry")` → 后端更新数据库
+ */
 
 import { useState } from "react";
 import { X } from "lucide-react";
@@ -13,6 +24,7 @@ interface EntryEditorProps {
   onSave?: () => void;
 }
 
+/** 可选类别：与后端 Category 枚举保持一致 */
 const categories: Category[] = [
   "STUDY",
   "REST",
@@ -22,6 +34,7 @@ const categories: Category[] = [
   "UNCATEGORIZED",
 ];
 
+/** 可选情绪：与后端 Mood 枚举保持一致 */
 const moods: Mood[] = [
   "ENERGETIC",
   "NEUTRAL",
@@ -31,40 +44,48 @@ const moods: Mood[] = [
 ];
 
 export function EntryEditor({ entry, onClose, onSave }: EntryEditorProps) {
+  // 编辑态：以传入 entry 为初始值，用户修改后再提交
   const [content, setContent] = useState(entry.content);
   const [category, setCategory] = useState<Category>(entry.category);
   const [mood, setMood] = useState<Mood | null>(entry.mood);
   const [focusLevel, setFocusLevel] = useState<number | null>(entry.focusLevel);
+  // 提交态：防止重复提交
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // 更新命令：调用后端 `update_entry`
   const updateEntry = useEntryStore((s) => s.updateEntry);
 
+  // 提交更新：把本地编辑态同步到数据库
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
 
     setIsSubmitting(true);
-    try {
-      await updateEntry(entry.id, {
-        content,
-        category,
-        mood: mood ?? undefined,
-        focusLevel: focusLevel ?? undefined,
-        manuallyEdited: true,
-      });
-      toast.success("已更新");
-      onSave?.();
-      onClose();
-    } catch (error) {
-      toast.error("更新失败: " + String(error));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+      try {
+        await updateEntry(entry.id, {
+          // 与 `src/types/entry.ts` 的 UpdateEntryRequest 对齐（camelCase）
+          content,
+          category,
+          mood: mood ?? undefined,
+          focusLevel: focusLevel ?? undefined,
+          manuallyEdited: true,
+        });
+        toast.success("已更新");
+        // 通知父组件刷新列表/数据
+        onSave?.();
+        // 关闭弹窗
+        onClose();
+      } catch (error) {
+        toast.error("更新失败: " + String(error));
+      } finally {
+        setIsSubmitting(false);
+      }
+    };
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-xl shadow-xl max-w-lg w-full animate-slide-up">
+        {/* 弹窗头部：标题 + 关闭按钮 */}
         <div className="flex items-center justify-between p-4 border-b border-gray-100">
           <h3 className="font-medium text-gray-900">编辑记录</h3>
           <button
@@ -90,6 +111,7 @@ export function EntryEditor({ entry, onClose, onSave }: EntryEditorProps) {
           {/* 类别 */}
           <div>
             <label className="block text-sm text-gray-600 mb-2">类别</label>
+            {/* 类别选择：用 tag 样式展示，点击切换 */}
             <div className="flex flex-wrap gap-2">
               {categories.map((cat) => {
                 const info = CATEGORY_INFO[cat];
@@ -114,6 +136,7 @@ export function EntryEditor({ entry, onClose, onSave }: EntryEditorProps) {
           {/* 情绪 */}
           <div>
             <label className="block text-sm text-gray-600 mb-2">情绪</label>
+            {/* 情绪选择：点击同一个选项可取消（置为 null） */}
             <div className="flex flex-wrap gap-2">
               {moods.map((m) => {
                 const info = MOOD_INFO[m];
@@ -140,6 +163,7 @@ export function EntryEditor({ entry, onClose, onSave }: EntryEditorProps) {
             <label className="block text-sm text-gray-600 mb-2">
               专注度: {focusLevel ?? "未设置"}
             </label>
+            {/* range 滑块：简单直观的 1~10 */}
             <input
               type="range"
               min={1}

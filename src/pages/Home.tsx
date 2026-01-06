@@ -1,4 +1,15 @@
-// 首页：记录输入、列表展示、编辑与初次配置引导
+/**
+ * 首页（记录）
+ *
+ * 核心职责：
+ * - 初始化：创建/加载本地用户、检查 AI 配置、拉取“今天”的记录
+ * - 记录输入：直接记录或 AI 解析后确认保存
+ * - 列表展示：展示今日条目，并支持编辑/删除
+ * - 新手引导：未配置 AI 时弹出配置向导
+ *
+ * 主干数据流（从 UI 到本地 DB）：
+ * `EntryInput` → `useEntryStore.createEntry` → `invoke("create_entry")` → Rust `entry_commands::create_entry`
+ */
 
 import { useEffect, useState, useCallback } from "react";
 import { format } from "date-fns";
@@ -13,21 +24,27 @@ import { useEntryStore, useAIStore } from "@/stores";
 import type { Entry } from "@/types";
 
 export function HomePage() {
+  /** Zustand：记录列表相关状态与操作（内部通过 Tauri invoke 调后端） */
   const { entries, isLoading, fetchEntriesByDate, deleteEntry } = useEntryStore();
+  /** Zustand：AI 配置状态（是否配置 API Key） */
   const { isConfigured, checkConfiguration } = useAIStore();
+
+  /** 当前正在编辑的条目（用于控制编辑模态框） */
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
+  /** 是否完成“初始化流程”（防止页面在初始化未完成时误显示向导/状态） */
   const [isInitialized, setIsInitialized] = useState(false);
+  /** 是否展示首次配置向导（SetupWizard） */
   const [showSetupWizard, setShowSetupWizard] = useState(false);
 
-  // 初始化用户和加载今日记录
+  // 初始化：用户 + AI 配置 + 今日记录
   useEffect(() => {
     const init = async () => {
       try {
-        // 初始化用户
+        // 1) 初始化本地用户（后端会在首次启动时插入 users 表）
         await invoke("init_user");
-        // 检查 AI 配置
+        // 2) 检查 AI 配置（是否已保存 API Key）
         await checkConfiguration();
-        // 加载今日记录
+        // 3) 拉取今日记录（entries 表）
         await fetchEntriesByDate(new Date());
         setIsInitialized(true);
       } catch (error) {
@@ -40,10 +57,10 @@ export function HomePage() {
     init();
   }, [fetchEntriesByDate, checkConfiguration]);
 
-  // 首次使用提示配置 AI
+  // 首次使用（或未配置）时，延迟弹出 AI 配置向导
   useEffect(() => {
     if (isInitialized && !isConfigured) {
-      // 延迟显示，给用户一些时间
+      // 延迟显示：避免用户一进来就被弹窗打断
       const timer = setTimeout(() => {
         setShowSetupWizard(true);
       }, 500);
@@ -51,14 +68,17 @@ export function HomePage() {
     }
   }, [isInitialized, isConfigured]);
 
+  /** 子组件保存成功后的回调：刷新今日列表 */
   const handleEntrySuccess = useCallback(() => {
     fetchEntriesByDate(new Date());
   }, [fetchEntriesByDate]);
 
+  /** 打开编辑模态框 */
   const handleEdit = useCallback((entry: Entry) => {
     setEditingEntry(entry);
   }, []);
 
+  /** 删除条目：先确认，再调用 store 删除（后端 delete_entry） */
   const handleDelete = useCallback(
     async (id: string) => {
       if (!confirm("确定要删除这条记录吗？")) return;
@@ -72,10 +92,12 @@ export function HomePage() {
     [deleteEntry]
   );
 
+  /** 向导完成后：重新检查配置，刷新 UI（例如隐藏提示卡片） */
   const handleSetupComplete = useCallback(() => {
     checkConfiguration();
   }, [checkConfiguration]);
 
+  /** UI 展示用：今日日期标题 */
   const today = format(new Date(), "yyyy年M月d日");
 
   return (
@@ -84,7 +106,7 @@ export function HomePage() {
 
       <div className="flex-1 overflow-auto p-6">
         <div className="max-w-2xl mx-auto">
-          {/* AI 配置提示 */}
+          {/* 顶部提示卡：未配置 AI 时，引导用户去配置 */}
           {isInitialized && !isConfigured && (
             <div
               className="card mb-4 bg-primary-50 border-primary-200 cursor-pointer hover:bg-primary-100 transition-colors"
@@ -104,12 +126,12 @@ export function HomePage() {
             </div>
           )}
 
-          {/* 输入框 */}
+          {/* 输入区域：支持直接记录 / AI 解析 */}
           <div className="mb-6">
             <EntryInput onSuccess={handleEntrySuccess} />
           </div>
 
-          {/* 今日标题 */}
+          {/* 列表标题：今日日期 + 条目数量 */}
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-medium text-gray-500">
               {today} 的记录
@@ -121,7 +143,7 @@ export function HomePage() {
             )}
           </div>
 
-          {/* 记录列表 */}
+          {/* 今日记录列表：包含编辑/删除入口 */}
           <EntryList
             entries={entries}
             isLoading={isLoading || !isInitialized}
@@ -131,7 +153,7 @@ export function HomePage() {
         </div>
       </div>
 
-      {/* 编辑模态框 */}
+      {/* 编辑模态框：编辑完成后通过 onSave 刷新列表 */}
       {editingEntry && (
         <EntryEditor
           entry={editingEntry}
@@ -140,7 +162,7 @@ export function HomePage() {
         />
       )}
 
-      {/* 设置向导 */}
+      {/* 首次配置向导：用于输入 OpenAI baseUrl/model/apiKey */}
       {showSetupWizard && (
         <SetupWizard
           onClose={() => setShowSetupWizard(false)}

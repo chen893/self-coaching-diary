@@ -1,4 +1,15 @@
-// 时间轴视图：按时间段定位记录
+/**
+ * 时间轴视图（TimelineView）
+ *
+ * 把一组 `TimelineEntry` 映射成“纵向时间轴”上的矩形块：
+ * - y 轴：时间（从 START_HOUR 开始）
+ * - 每小时高度固定为 HOUR_HEIGHT 像素
+ * - 每条记录通过 startMinutes/endMinutes 计算 top/height
+ *
+ * 注意：
+ * - TimelineEntry 的 startMinutes/endMinutes 是“从当天 0:00 起的分钟数”（由后端统计服务计算）
+ * - 这里会裁剪到 6:00~24:00 范围，以便更聚焦地展示白天时间段
+ */
 
 import { useMemo } from "react";
 import type { TimelineEntry } from "@/types/review";
@@ -9,7 +20,7 @@ interface TimelineViewProps {
   onEntryClick?: (entry: TimelineEntry) => void;
 }
 
-// 每小时的高度（像素）
+// 时间轴缩放：每小时高度（像素）
 const HOUR_HEIGHT = 60;
 
 // 时间轴范围：6:00 - 24:00
@@ -18,16 +29,16 @@ const END_HOUR = 24;
 const TOTAL_HOURS = END_HOUR - START_HOUR;
 
 export function TimelineView({ entries, onEntryClick }: TimelineViewProps) {
-  // 过滤和定位条目
+  // 过滤 + 定位：把 entries 预处理为渲染用的 { entry, top, height }
   const positionedEntries = useMemo(() => {
     return entries
       .filter((entry) => {
-        // 过滤掉时间范围之外的条目
+        // 过滤掉时间范围之外的条目（完全早于 START_HOUR 的不显示）
         const startHour = Math.floor(entry.startMinutes / 60);
         return startHour >= START_HOUR || entry.endMinutes / 60 > START_HOUR;
       })
       .map((entry) => {
-        // 计算位置（相对于起始时间）
+        // 计算位置（相对于 START_HOUR）
         const adjustedStartMinutes = Math.max(
           entry.startMinutes - START_HOUR * 60,
           0
@@ -37,6 +48,7 @@ export function TimelineView({ entries, onEntryClick }: TimelineViewProps) {
           TOTAL_HOURS * 60
         );
 
+        // top/height：用于 absolute 定位
         const top = (adjustedStartMinutes / 60) * HOUR_HEIGHT;
         const height = Math.max(
           ((adjustedEndMinutes - adjustedStartMinutes) / 60) * HOUR_HEIGHT,
@@ -51,6 +63,7 @@ export function TimelineView({ entries, onEntryClick }: TimelineViewProps) {
     <div className="relative flex">
       {/* 时间刻度 */}
       <div className="w-12 flex-shrink-0">
+        {/* 用 absolute 定位刻度文字，对齐时间轴主体的 top */}
         {Array.from({ length: TOTAL_HOURS + 1 }).map((_, i) => (
           <div
             key={i}
@@ -78,6 +91,7 @@ export function TimelineView({ entries, onEntryClick }: TimelineViewProps) {
 
         {/* 条目块 */}
         {positionedEntries.map(({ entry, top, height }) => {
+          // 后端返回的 category 是字符串，这里按前端枚举映射到颜色；兜底为 UNCATEGORIZED
           const categoryInfo =
             CATEGORY_INFO[entry.category as Category] || CATEGORY_INFO.UNCATEGORIZED;
           return (
@@ -85,6 +99,7 @@ export function TimelineView({ entries, onEntryClick }: TimelineViewProps) {
               key={entry.id}
               className={`absolute left-2 right-2 rounded-lg px-2 py-1 cursor-pointer transition-all hover:shadow-md overflow-hidden ${categoryInfo.bgColor}`}
               style={{ top, height }}
+              // 点击回调：由父组件决定如何响应（例如跳转到编辑/详情）
               onClick={() => onEntryClick?.(entry)}
             >
               <div className={`text-xs font-medium truncate ${categoryInfo.color}`}>
@@ -94,6 +109,7 @@ export function TimelineView({ entries, onEntryClick }: TimelineViewProps) {
               <div className="text-xs text-gray-700 truncate mt-0.5">
                 {entry.content}
               </div>
+              {/* 高度足够时才展示更多信息，避免拥挤 */}
               {height > 40 && entry.focusLevel && (
                 <div className="text-xs text-gray-500 mt-1">
                   专注度: {entry.focusLevel}/10

@@ -254,7 +254,9 @@ pub async fn delete_entry(
     state: State<'_, AppState>,
     id: String,
 ) -> AppResult<()> {
-    let result = entry::Entity::delete_by_id(&id)
+    let result = entry::Entity::delete_many()
+        .filter(entry::Column::Id.eq(&id))
+        .filter(entry::Column::UserId.eq(&state.user_id))
         .exec(&state.db)
         .await?;
 

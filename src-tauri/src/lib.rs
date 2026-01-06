@@ -29,25 +29,14 @@ pub fn run() {
             }
 
             // 初始化数据库
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                match AppState::new().await {
-                    Ok(state) => {
-                        // 运行数据库迁移
-                        if let Err(e) = Migrator::up(&state.db, None).await {
-                            log::error!("数据库迁移失败: {}", e);
-                            return;
-                        }
-                        log::info!("数据库初始化成功");
+            let state = tauri::async_runtime::block_on(async {
+                let state = AppState::new().await?;
+                Migrator::up(&state.db, None).await?;
+                Ok::<AppState, sea_orm::DbErr>(state)
+            })?;
 
-                        // 存储状态
-                        handle.manage(state);
-                    }
-                    Err(e) => {
-                        log::error!("数据库连接失败: {}", e);
-                    }
-                }
-            });
+            log::info!("数据库初始化成功");
+            app.manage(state);
 
             Ok(())
         })

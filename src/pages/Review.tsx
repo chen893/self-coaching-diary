@@ -1,4 +1,15 @@
-// 复盘页：日期切换、统计、时间轴与 AI 总结
+/**
+ * 复盘页（每日复盘）
+ *
+ * 核心职责：
+ * - 选择日期（前一天/后一天/回到今天）
+ * - 拉取该日复盘数据：统计 + 时间轴 + 高光/低谷
+ * - 在用户触发时生成 AI 总结（需要已配置 AI）
+ *
+ * 数据来源：
+ * - `useReviewStore.fetchDailyReview` → `invoke("get_daily_review")`（后端聚合统计/时间线等）
+ * - `useReviewStore.generateAISummary` → `invoke("generate_review_summary")`（后端调用 AI）
+ */
 
 import { useEffect, useState, useCallback } from "react";
 import { format, subDays, addDays } from "date-fns";
@@ -16,7 +27,10 @@ import {
 import { useReviewStore, useAIStore } from "@/stores";
 
 export function ReviewPage() {
+  /** 当前查看的日期（默认今天） */
   const [selectedDate, setSelectedDate] = useState(new Date());
+
+  /** Zustand：复盘数据与操作 */
   const {
     currentReview,
     isLoading,
@@ -24,17 +38,21 @@ export function ReviewPage() {
     fetchDailyReview,
     generateAISummary,
   } = useReviewStore();
+
+  /** AI 是否配置：决定是否允许生成 AI 总结 */
   const { isConfigured } = useAIStore();
 
-  // 加载复盘数据
+  // 当日期变化时自动刷新该日复盘数据
   useEffect(() => {
     fetchDailyReview(selectedDate);
   }, [selectedDate, fetchDailyReview]);
 
+  /** 切到前一天 */
   const handlePrevDay = useCallback(() => {
     setSelectedDate((d) => subDays(d, 1));
   }, []);
 
+  /** 切到后一天（最多到明天，避免用户选到未来太多天） */
   const handleNextDay = useCallback(() => {
     const tomorrow = addDays(new Date(), 1);
     setSelectedDate((d) => {
@@ -43,10 +61,12 @@ export function ReviewPage() {
     });
   }, []);
 
+  /** 回到今天 */
   const handleToday = useCallback(() => {
     setSelectedDate(new Date());
   }, []);
 
+  /** 触发 AI 总结生成：结果会写入 store，并在 UI 中展示 */
   const handleGenerateSummary = useCallback(async () => {
     try {
       await generateAISummary(selectedDate);
@@ -56,8 +76,10 @@ export function ReviewPage() {
     }
   }, [selectedDate, generateAISummary]);
 
+  /** 是否为今天：用于控制“下一天”按钮禁用与“回到今天”按钮显示 */
   const isToday =
     format(selectedDate, "yyyy-MM-dd") === format(new Date(), "yyyy-MM-dd");
+  /** UI 展示用：本地化日期字符串 */
   const dateStr = format(selectedDate, "yyyy年M月d日 EEEE", { locale: zhCN });
 
   return (
@@ -66,7 +88,7 @@ export function ReviewPage() {
 
       <div className="flex-1 overflow-auto p-6">
         <div className="max-w-4xl mx-auto">
-          {/* 日期选择器 */}
+          {/* 日期选择器：前一天 / 后一天 / 回到今天 */}
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-2">
               <button
@@ -100,17 +122,18 @@ export function ReviewPage() {
           </div>
 
           {isLoading ? (
+            // 加载态：等待后端返回复盘数据
             <div className="flex items-center justify-center py-12">
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
             </div>
           ) : currentReview ? (
             <div className="space-y-6">
-              {/* 统计卡片 */}
+              {/* 统计卡片：时间分配、专注、情绪等 */}
               <StatisticsCard statistics={currentReview.statistics} />
 
-              {/* 时间轴和高光 */}
+              {/* 时间轴 + 高光/低谷：帮助快速回忆一天发生了什么 */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* 时间轴 */}
+                {/* 左侧：时间轴列表 */}
                 <div className="card">
                   <h3 className="font-medium text-gray-900 mb-4">时间轴</h3>
                   <div className="overflow-y-auto" style={{ maxHeight: 400 }}>
@@ -118,7 +141,7 @@ export function ReviewPage() {
                   </div>
                 </div>
 
-                {/* 高光和低谷 */}
+                {/* 右侧：高光/低谷卡片 */}
                 <div className="space-y-4">
                   <HighlightsCard
                     highlights={currentReview.highlights}
@@ -127,7 +150,7 @@ export function ReviewPage() {
                 </div>
               </div>
 
-              {/* AI 总结 */}
+              {/* AI 总结：只有在配置了 AI 且当天有记录时才能生成 */}
               <AISummaryCard
                 summary={currentReview.aiSummary}
                 isGenerating={isGeneratingSummary}
@@ -137,6 +160,7 @@ export function ReviewPage() {
               />
             </div>
           ) : (
+            // 异常态：后端返回空/错误时的兜底展示
             <div className="text-center py-12">
               <p className="text-gray-400">无法加载复盘数据</p>
             </div>

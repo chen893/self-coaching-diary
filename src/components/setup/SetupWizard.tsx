@@ -1,4 +1,15 @@
-// 首次启动的 AI 配置向导
+/**
+ * 首次启动配置向导（SetupWizard）
+ *
+ * 作用：在用户第一次使用时引导配置 AI 服务（当前默认 OpenAI 兼容 API）。
+ * - baseUrl：OpenAI API 地址（也支持第三方兼容地址）
+ * - model：模型名（字符串）
+ * - apiKey：API Key（前端提交给后端，后端写入系统 Keyring）
+ *
+ * 设计取舍：
+ * - 这个向导只负责“引导 + 调用命令”，不直接做网络请求；
+ * - 真正的连通性测试由后端 `test_ai_connection` 完成（更贴近实际运行环境）。
+ */
 
 import { useState } from "react";
 import { X, Key, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
@@ -11,15 +22,25 @@ interface SetupWizardProps {
 }
 
 export function SetupWizard({ onClose, onComplete }: SetupWizardProps) {
+  // step：目前只实现了第 1 步（可扩展为多步骤向导）
   const [step] = useState(1);
+  // OpenAI 兼容 API 默认地址
   const [baseUrl, setBaseUrl] = useState("https://api.openai.com/v1");
+  // 默认模型：PRD 中推荐的性价比选项
   const [model, setModel] = useState("gpt-4o-mini");
+  // 用户输入的 API Key（不会写入前端本地存储）
   const [apiKey, setApiKey] = useState("");
+  // 测试连接的加载态
   const [isTesting, setIsTesting] = useState(false);
+  // 测试结果：用于展示绿色/红色提示条
   const [testResult, setTestResult] = useState<"success" | "error" | null>(null);
 
+  // AI store：封装了保存配置与测试连接的 Tauri 命令
   const { saveConfig, testConnection } = useAIStore();
 
+  // 测试连接：
+  // 1) 先保存配置与 key（后端持久化）
+  // 2) 调用后端测试命令（后端会发起一次真实 AI 请求）
   const handleTest = async () => {
     if (!apiKey.trim()) {
       toast.error("请输入 API Key");
@@ -44,6 +65,7 @@ export function SetupWizard({ onClose, onComplete }: SetupWizardProps) {
     }
   };
 
+  // 完成配置：保存后关闭向导，并通知父组件刷新配置状态
   const handleComplete = async () => {
     if (!apiKey.trim()) {
       toast.error("请输入 API Key");
@@ -60,6 +82,7 @@ export function SetupWizard({ onClose, onComplete }: SetupWizardProps) {
     }
   };
 
+  // 暂时跳过：允许用户先使用“手动记录”功能，稍后再到设置页配置
   const handleSkip = () => {
     toast("已跳过 AI 配置，你可以稍后在设置中配置", { icon: "ℹ️" });
     onClose();
@@ -86,6 +109,7 @@ export function SetupWizard({ onClose, onComplete }: SetupWizardProps) {
         <div className="p-6">
           {step === 1 && (
             <div className="space-y-4">
+              {/* 服务简介：当前仅支持 OpenAI（兼容） */}
               <div className="flex items-center gap-3 p-4 bg-primary-50 rounded-lg">
                 <Key className="w-8 h-8 text-primary" />
                 <div>
@@ -177,6 +201,7 @@ export function SetupWizard({ onClose, onComplete }: SetupWizardProps) {
             暂时跳过
           </button>
           <div className="flex gap-3">
+            {/* 测试连接：不会关闭弹窗，用于验证 key/baseUrl/model 是否可用 */}
             <button
               className="btn-secondary text-sm"
               onClick={handleTest}
@@ -191,6 +216,7 @@ export function SetupWizard({ onClose, onComplete }: SetupWizardProps) {
                 "测试连接"
               )}
             </button>
+            {/* 完成配置：保存并关闭 */}
             <button
               className="btn-primary text-sm"
               onClick={handleComplete}
