@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+/* 导入 Tailwind 配置 */
+@config "../tailwind.config.js";
+
+/* 极简主义基础样式 */
+@layer base {
+  html {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-white text-gray-900;
+  }
+
+  /* 滚动条样式 */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-gray-300 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-gray-400;
+  }
+}
+
+@layer components {
+  /* 极简卡片 */
+  .card {
+    @apply bg-white border border-gray-100 rounded-lg p-4 shadow-sm;
+  }
+
+  /* 主按钮 */
+  .btn-primary {
+    @apply bg-primary text-white px-4 py-2 rounded-lg font-medium
+           hover:bg-primary-600 transition-colors duration-200
+           focus:outline-none focus:ring-2 focus:ring-primary-300;
+  }
+
+  /* 次要按钮 */
+  .btn-secondary {
+    @apply bg-gray-100 text-gray-700 px-4 py-2 rounded-lg font-medium
+           hover:bg-gray-200 transition-colors duration-200
+           focus:outline-none focus:ring-2 focus:ring-gray-300;
+  }
+
+  /* 幽灵按钮 */
+  .btn-ghost {
+    @apply text-gray-600 px-4 py-2 rounded-lg font-medium
+           hover:bg-gray-100 transition-colors duration-200
+           focus:outline-none focus:ring-2 focus:ring-gray-200;
+  }
+
+  /* 输入框 */
+  .input {
+    @apply w-full px-4 py-3 border border-gray-200 rounded-lg
+           placeholder-gray-400 text-gray-900
+           focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary
+           transition-all duration-200;
+  }
+
+  /* 类别标签 */
+  .category-tag {
+    @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium;
+  }
+
+  .category-study {
+    @apply bg-blue-100 text-blue-700;
+  }
+
+  .category-rest {
+    @apply bg-green-100 text-green-700;
+  }
+
+  .category-fun {
+    @apply bg-yellow-100 text-yellow-700;
+  }
+
+  .category-distraction {
+    @apply bg-red-100 text-red-700;
+  }
+
+  .category-chore {
+    @apply bg-purple-100 text-purple-700;
+  }
+
+  .category-uncategorized {
+    @apply bg-gray-100 text-gray-700;
+  }
+}
+
+@layer utilities {
+  /* 防止文本选择 */
+  .no-select {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* 动画 */
+  .animate-fade-in {
+    animation: fadeIn 0.2s ease-out;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-slide-up {
+    animation: slideUp 0.3s ease-out;
+  }
+
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

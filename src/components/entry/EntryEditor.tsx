@@ -1,0 +1,179 @@
+// 记录编辑弹窗：修改类别/情绪/专注度
+
+import { useState } from "react";
+import { X } from "lucide-react";
+import type { Entry, Category, Mood } from "@/types";
+import { CATEGORY_INFO, MOOD_INFO } from "@/types";
+import { useEntryStore } from "@/stores";
+import toast from "react-hot-toast";
+
+interface EntryEditorProps {
+  entry: Entry;
+  onClose: () => void;
+  onSave?: () => void;
+}
+
+const categories: Category[] = [
+  "STUDY",
+  "REST",
+  "CHORE",
+  "FUN",
+  "DISTRACTION",
+  "UNCATEGORIZED",
+];
+
+const moods: Mood[] = [
+  "ENERGETIC",
+  "NEUTRAL",
+  "TIRED",
+  "ANXIOUS",
+  "FRUSTRATED",
+];
+
+export function EntryEditor({ entry, onClose, onSave }: EntryEditorProps) {
+  const [content, setContent] = useState(entry.content);
+  const [category, setCategory] = useState<Category>(entry.category);
+  const [mood, setMood] = useState<Mood | null>(entry.mood);
+  const [focusLevel, setFocusLevel] = useState<number | null>(entry.focusLevel);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const updateEntry = useEntryStore((s) => s.updateEntry);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      await updateEntry(entry.id, {
+        content,
+        category,
+        mood: mood ?? undefined,
+        focusLevel: focusLevel ?? undefined,
+        manuallyEdited: true,
+      });
+      toast.success("已更新");
+      onSave?.();
+      onClose();
+    } catch (error) {
+      toast.error("更新失败: " + String(error));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl shadow-xl max-w-lg w-full animate-slide-up">
+        <div className="flex items-center justify-between p-4 border-b border-gray-100">
+          <h3 className="font-medium text-gray-900">编辑记录</h3>
+          <button
+            className="p-1 text-gray-400 hover:text-gray-600 rounded"
+            onClick={onClose}
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-4 space-y-4">
+          {/* 内容 */}
+          <div>
+            <label className="block text-sm text-gray-600 mb-1">内容</label>
+            <textarea
+              className="input"
+              rows={3}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+            />
+          </div>
+
+          {/* 类别 */}
+          <div>
+            <label className="block text-sm text-gray-600 mb-2">类别</label>
+            <div className="flex flex-wrap gap-2">
+              {categories.map((cat) => {
+                const info = CATEGORY_INFO[cat];
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`category-tag transition-all ${
+                      category === cat
+                        ? `${info.bgColor} ${info.color} ring-2 ring-offset-1 ring-primary-200`
+                        : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    }`}
+                    onClick={() => setCategory(cat)}
+                  >
+                    {info.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 情绪 */}
+          <div>
+            <label className="block text-sm text-gray-600 mb-2">情绪</label>
+            <div className="flex flex-wrap gap-2">
+              {moods.map((m) => {
+                const info = MOOD_INFO[m];
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`px-3 py-1.5 rounded-full text-sm transition-all ${
+                      mood === m
+                        ? "bg-primary-100 text-primary-700 ring-2 ring-offset-1 ring-primary-200"
+                        : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    }`}
+                    onClick={() => setMood(mood === m ? null : m)}
+                  >
+                    {info.emoji} {info.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 专注度 */}
+          <div>
+            <label className="block text-sm text-gray-600 mb-2">
+              专注度: {focusLevel ?? "未设置"}
+            </label>
+            <input
+              type="range"
+              min={1}
+              max={10}
+              value={focusLevel ?? 5}
+              onChange={(e) => setFocusLevel(Number(e.target.value))}
+              className="w-full accent-primary"
+            />
+            <div className="flex justify-between text-xs text-gray-400 mt-1">
+              <span>低</span>
+              <span>高</span>
+            </div>
+          </div>
+
+          {/* 按钮 */}
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={onClose}
+              disabled={isSubmitting}
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? "保存中..." : "保存"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
